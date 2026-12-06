@@ -1,7 +1,7 @@
 // Neon renderer: everything bright is drawn to an offscreen "fx" layer,
 // which is downsampled + blurred into two bloom layers and composited
 // additively over a static background.
-import { COLORS as C, VW, VH, TY } from './table.js';
+import { COLORS as C, VW, VH, TY, TABLES } from './table.js';
 import { fmt } from './game.js';
 
 const FONT = (size, w = 800) => `italic ${w} ${size}px "Avenir Next", "Futura", "Segoe UI", system-ui, sans-serif`;
@@ -216,15 +216,16 @@ export class Renderer {
     c.save();
     poly(c, this.table.outline, true);
     c.clip();
+    const th = this.table.theme;
     const g = c.createRadialGradient(280, 520, 40, 280, 560, 720);
-    g.addColorStop(0, '#1c0a45');
-    g.addColorStop(0.55, '#0d0428');
-    g.addColorStop(1, '#05010f');
+    g.addColorStop(0, th.bg[0]);
+    g.addColorStop(0.55, th.bg[1]);
+    g.addColorStop(1, th.bg[2]);
     c.fillStyle = g;
     c.fillRect(0, 0, VW, 1100);
 
     // nebula clouds
-    for (const [x, y, r, col] of [[150, 300, 260, '255,43,214'], [430, 620, 300, '0,240,255'], [250, 900, 220, '138,92,255']]) {
+    for (const [x, y, r, col] of th.nebula) {
       const n = c.createRadialGradient(x, y, 0, x, y, r);
       n.addColorStop(0, `rgba(${col},0.10)`);
       n.addColorStop(1, `rgba(${col},0)`);
@@ -233,7 +234,7 @@ export class Renderer {
     }
 
     // square grid: the CSS tilt supplies the perspective
-    c.strokeStyle = 'rgba(138,92,255,0.13)';
+    c.strokeStyle = th.grid;
     c.lineWidth = 1;
     for (let x = 0; x <= VW; x += 40) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 1100); c.stroke(); }
     for (let y = 0; y <= 1100; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(VW, y); c.stroke(); }
@@ -244,6 +245,7 @@ export class Renderer {
   }
 
   draw(game, input) {
+    if (game.table !== this.table) { this.table = game.table; this.drawBackground(); }
     // --- tilted table layer ---
     const f = this.tl.begin();
     const s = this.ts;
@@ -285,13 +287,13 @@ export class Renderer {
   }
 
   drawTable(c, g) {
-    const T = g.table, clk = g.clock;
+    const T = g.table, clk = g.clock, th = T.theme;
     const attract = g.state === 'attract';
     const chase = (i, n) => attract && Math.floor(clk * 8) % n === i % n;
 
     // Logo
-    text(c, 'NEON', 280, 600, 64, C.mag, { alpha: 0.22 });
-    text(c, 'N E B U L A', 280, 645, 18, C.cyan, { alpha: 0.28, weight: 700 });
+    text(c, T.logo[0], 280, 600, T.logo[2], th.logo, { alpha: 0.22 });
+    text(c, T.logo[1], 280, 645, 18, th.sub, { alpha: 0.28, weight: 700 });
 
     // Walls
     for (const p of T.paths) {
@@ -322,7 +324,7 @@ export class Renderer {
     // Rollovers
     const skillLive = g.state === 'play' && (g.saveArmed || g.time < g.skillUntil);
     T.rollovers.forEach((r, i) => {
-      const on = r.lit || chase(i, 3);
+      const on = r.lit || chase(i, T.rollovers.length);
       c.beginPath(); c.arc(r.x, r.y, 7, 0, Math.PI * 2);
       c.fillStyle = on ? C.amber : 'rgba(255,184,0,0.12)';
       c.fill();
@@ -336,7 +338,7 @@ export class Renderer {
     // Targets
     T.targets.forEach((t, i) => {
       const flash = clk - t.flashAt < 0.12;
-      const on = t.lit || chase(i, 4);
+      const on = t.lit || chase(i, T.targets.length);
       c.beginPath(); c.moveTo(t.x - t.w / 2, t.y); c.lineTo(t.x + t.w / 2, t.y);
       glow(c, flash ? C.white : C.lime, 7, on || flash ? 1 : 0.3);
       text(c, t.letter, t.x, t.y + 22, 16, C.lime, { alpha: on ? 1 : 0.3 });
@@ -345,23 +347,23 @@ export class Renderer {
     // Bumpers
     T.bumpers.forEach((b, i) => {
       const age = clk - b.flashAt;
-      const lit = age < 0.12 || chase(i, 3);
+      const lit = age < 0.12 || chase(i, T.bumpers.length);
       const pr = b.r + (age < 0.12 ? (0.12 - age) * 40 : 0);
       if (lit) {
         const rg = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, pr);
         rg.addColorStop(0, 'rgba(255,255,255,0.9)');
-        rg.addColorStop(0.5, 'rgba(0,240,255,0.5)');
-        rg.addColorStop(1, 'rgba(0,240,255,0)');
+        rg.addColorStop(0.5, `rgba(${th.bumperRGB},0.5)`);
+        rg.addColorStop(1, `rgba(${th.bumperRGB},0)`);
         c.fillStyle = rg;
         c.beginPath(); c.arc(b.x, b.y, pr, 0, Math.PI * 2); c.fill();
       } else {
-        c.fillStyle = 'rgba(0,240,255,0.06)';
+        c.fillStyle = `rgba(${th.bumperRGB},0.06)`;
         c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
       }
       c.beginPath(); c.arc(b.x, b.y, pr, 0, Math.PI * 2);
-      glow(c, C.cyan, 3.5);
+      glow(c, th.bumper, 3.5);
       c.beginPath(); c.arc(b.x, b.y, b.r * 0.55, 0, Math.PI * 2);
-      glow(c, C.mag, 2.5, lit ? 1 : 0.7);
+      glow(c, th.core, 2.5, lit ? 1 : 0.7);
     });
 
     // Slingshots
@@ -477,11 +479,12 @@ export class Renderer {
     c.restore();
   }
 
-  controls(c, input, y) {
+  controls(c, input, y, attract = false) {
     const pad = input.lastDevice === 'gamepad';
     const rows = pad
       ? [['LB · LT', 'LEFT FLIPPER'], ['RB · RT · B', 'RIGHT FLIPPER'], ['HOLD A  /  PULL R-STICK ↓', 'PLUNGER'], ['FLICK L-STICK', 'NUDGE'], ['START', 'PAUSE'], ['VIEW / BACK', 'TABLE ANGLE']]
       : [['Z · ← · L-SHIFT', 'LEFT FLIPPER'], ['/ · → · R-SHIFT', 'RIGHT FLIPPER'], ['HOLD SPACE · ↓', 'PLUNGER'], ['X · . · ↑', 'NUDGE'], ['P · ESC   M', 'PAUSE · MUTE'], ['T', 'TABLE ANGLE']];
+    if (attract && !pad) rows.push(['E', 'TABLE EDITOR']);
     text(c, pad ? '🎮  GAMEPAD' : '⌨  KEYBOARD', 300, y, 14, C.violet, { weight: 700 });
     rows.forEach(([k, v], i) => {
       text(c, k, 290, y + 30 + i * 26, 14, C.cyan, { align: 'right', weight: 700 });
@@ -514,16 +517,29 @@ export class Renderer {
       this.dim(c, 0.55);
       // steady, warm glow: a soft wide halo under the crisp lettering
       c.save();
-      c.shadowColor = 'rgba(255,43,214,0.9)';
+      const T = g.table, th = T.theme;
+      c.shadowColor = th.logo;
       c.shadowBlur = 40 * this.hs * this.dpr;
-      text(c, 'NEON', 300, 250, 120, C.mag, { alpha: 0.5 });
+      text(c, T.title[0], 300, 240, T.title[2], th.logo, { alpha: 0.5 });
       c.restore();
-      text(c, 'NEON', 300, 250, 120, C.mag);
-      text(c, 'N E B U L A', 300, 335, 40, C.cyan);
-      text(c, 'P I N B A L L', 300, 380, 16, C.violet, { weight: 700 });
-      if (blink(clk, 1.2)) text(c, input.lastDevice === 'gamepad' ? 'PRESS START' : 'PRESS ENTER', 300, 470, 30, C.lime);
-      this.controls(c, input, 560);
-      this.highTable(c, g, 800);
+      text(c, T.title[0], 300, 240, T.title[2], th.logo);
+      text(c, T.title[1], 300, 320, 40, th.sub);
+      text(c, 'P I N B A L L', 300, 362, 16, C.violet, { weight: 700 });
+      // table picker
+      const ti = TABLES.findIndex((t) => t.id === T.id);
+      text(c, input.lastDevice === 'gamepad' ? 'CHOOSE TABLE  ·  LB / RB' : 'CHOOSE TABLE  ·  ← / →', 300, 402, 11, C.violet, { weight: 700 });
+      text(c, '◀', 150, 432, 18, C.amber, { alpha: blink(clk, 1) ? 1 : 0.5 });
+      text(c, '▶', 450, 432, 18, C.amber, { alpha: blink(clk, 1) ? 1 : 0.5 });
+      text(c, T.name, 300, 432, 20, C.amber);
+      if (TABLES.length <= 12) {
+        TABLES.forEach((t, i) => {
+          c.beginPath(); c.arc(300 + (i - (TABLES.length - 1) / 2) * 16, 456, 3.5, 0, Math.PI * 2);
+          c.fillStyle = i === ti ? C.amber : 'rgba(255,184,0,0.25)'; c.fill();
+        });
+      } else text(c, `${ti + 1} / ${TABLES.length}`, 300, 456, 11, C.amber, { weight: 700 });
+      if (blink(clk, 1.2)) text(c, input.lastDevice === 'gamepad' ? 'PRESS START' : 'PRESS ENTER', 300, 500, 30, C.lime);
+      this.controls(c, input, 560, true);
+      this.highTable(c, g, 810);
     } else if (g.state === 'gameover') {
       this.dim(c, 0.7);
       text(c, 'GAME OVER', 300, 260, 64, C.mag);

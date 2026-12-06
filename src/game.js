@@ -1,5 +1,5 @@
 // Game rules, state machine and physics stepping.
-import { buildTable, COLORS as C } from './table.js';
+import { buildTable, TABLES, COLORS as C } from './table.js';
 import { collideCapsule, collideCircle, collideFlipper } from './physics.js';
 
 export const STEP = 1 / 480;
@@ -7,7 +7,8 @@ const G = 1550;
 const MAXV = 2900;
 const BALLS = 3;
 const BALL_R = 11;
-const HS_KEY = 'neonNebula.highScores.v1';
+const HS_KEY = 'neonNebula.highScores.v1'; // Neon Nebula keeps the original key
+const TABLE_KEY = 'neonNebula.table.v1';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -17,8 +18,9 @@ export class Game {
     this.input = input;
     this.audio = audio;
     this.fx = fx;
-    this.table = buildTable();
-    this.flippers = this.table.flippers.map((f) => ({ ...f, angle: f.rest, omega: 0 }));
+    let saved = null;
+    try { saved = localStorage.getItem(TABLE_KEY); } catch { /* ignore */ }
+    this.loadTable(saved);
     this.plunger = { pull: 0, maxPull: 0, locked: false, firedAt: -9 };
     this.state = 'attract';
     this.time = 0;   // game time (stops while paused)
@@ -27,21 +29,48 @@ export class Game {
     this.debug = false;
     this.msg = null;
     this.toast = null;
-    this.high = this.loadHigh();
     this.score = 0;
     this.ballNum = 0;
     this.ball = null;
     this.trail = [];
     this.entry = null;
+    this.onEdit = null; // set by main: opens the table editor
     this.resetBallVars();
     input.onConnect = (pad, on) =>
       this.showToast(on ? 'GAMEPAD CONNECTED' : 'GAMEPAD DISCONNECTED', pad?.id?.slice(0, 48) ?? '');
   }
 
+  // ---------- tables ----------
+  loadTable(id) {
+    this.table = buildTable(id);
+    this.tableId = this.table.id;
+    this.flippers = this.table.flippers.map((f) => ({ ...f, angle: f.rest, omega: 0 }));
+    this.high = this.loadHigh();
+  }
+
+  // Step through the table list (attract mode only).
+  cycleTable(dir) {
+    const i = TABLES.findIndex((t) => t.id === this.tableId);
+    this.selectTable(TABLES[(i + dir + TABLES.length) % TABLES.length].id);
+    this.audio.rollover();
+  }
+
+  // Load a table (built-in or custom) and remember it; returns to attract mode.
+  selectTable(id) {
+    this.loadTable(id);
+    try { localStorage.setItem(TABLE_KEY, this.tableId); } catch { /* ignore */ }
+    this.state = 'attract';
+    this.ball = null;
+    this.paused = false;
+    this.resetBallVars();
+  }
+
   // ---------- persistence ----------
+  get hsKey() { return this.tableId === 'nebula' ? HS_KEY : `neonNebula.highScores.${this.tableId}.v1`; }
+
   loadHigh() {
     try {
-      const v = JSON.parse(localStorage.getItem(HS_KEY));
+      const v = JSON.parse(localStorage.getItem(this.hsKey));
       if (Array.isArray(v) && v.length) return v;
     } catch { /* ignore */ }
     return [
@@ -53,7 +82,7 @@ export class Game {
     ];
   }
   saveHigh() {
-    try { localStorage.setItem(HS_KEY, JSON.stringify(this.high)); } catch { /* ignore */ }
+    try { localStorage.setItem(this.hsKey, JSON.stringify(this.high)); } catch { /* ignore */ }
   }
 
   // ---------- messages ----------
@@ -77,7 +106,7 @@ export class Game {
     this.lastOrbit = -99;
     this.ballSaveUntil = 0;
     this.saveArmed = true;
-    this.skillLane = Math.floor(Math.random() * 3);
+    this.skillLane = Math.floor(Math.random() * this.table.rollovers.length);
     this.skillUntil = 0;
     this.stuckT = 0;
     this.stats = { bumpers: 0, lanes: 0, orbits: 0, targets: 0 };
@@ -164,6 +193,9 @@ export class Game {
 
     if (this.state === 'attract') {
       if (I.pressed('start') || I.pressed('confirm')) this.startGame();
+      else if (I.pressed('left') || I.pressed('flipL')) this.cycleTable(-1);
+      else if (I.pressed('right') || I.pressed('flipR')) this.cycleTable(1);
+      else if (I.pressed('edit')) this.onEdit?.();
       return;
     }
     if (this.state === 'gameover') { this.updateGameOver(dt); return; }
@@ -315,8 +347,8 @@ export class Game {
 
   laneShift(dir) {
     const r = this.table.rollovers;
-    const lit = r.map((x) => x.lit);
-    r.forEach((x, i) => (x.lit = lit[(i - dir + 3) % 3]));
+    const lit = r.map((x) => x.lit), n = r.length;
+    r.forEach((x, i) => (x.lit = lit[(i - dir + n) % n]));
   }
 
   // ---------- physics ----------
@@ -418,7 +450,7 @@ export class Game {
     this.input.rumble(0.2, 0.5, 60);
     if (this.table.targets.every((x) => x.lit)) {
       this.mult = Math.min(5, this.mult + 1);
-      this.showMsg(`NEON  ×${this.mult}`, C.lime, 2);
+      this.showMsg(`${this.table.targets.map((t) => t.letter).join('')}  ×${this.mult}`, C.lime, 2);
       this.audio.jingle();
       this.fx.kick(8);
       this.input.rumble(0.8, 0.8, 300);
@@ -469,8 +501,9 @@ export class Game {
     if (this.state !== 'play') return '';
     if (this.ballInLane()) return this.saveArmed ? 'SKILL SHOT: HIT THE BLINKING LANE' : 'LAUNCH THE BALL';
     if (this.time - this.lastOrbit < 4) return `ORBIT COMBO ×${this.combo} — SHOOT AN ORBIT!`;
-    const lit = this.table.targets.filter((t) => t.lit).length;
-    if (this.mult < 5) return `SPELL N·E·O·N  ${lit}/4  FOR ×${this.mult + 1}`;
+    const tg = this.table.targets;
+    const lit = tg.filter((t) => t.lit).length;
+    if (this.mult < 5) return `SPELL ${tg.map((t) => t.letter).join('·')}  ${lit}/${tg.length}  FOR ×${this.mult + 1}`;
     return 'MAX MULTIPLIER — CHAIN ORBITS';
   }
 }
