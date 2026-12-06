@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="ball" cx="40%" cy="35%" r="65%">
+      <stop offset="0" stop-color="#e6fdff"/>
+      <stop offset="0.35" stop-color="#00f0ff"/>
+      <stop offset="1" stop-color="#0a4a8a"/>
+    </radialGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7ae6"/>
+      <stop offset="1" stop-color="#b0129a"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0b0520"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#8a5cff" stroke-opacity="0.55" stroke-width="2"/>
+  <!-- pinball -->
+  <circle cx="32" cy="42" r="15" fill="url(#ball)" filter="url(#glow)"/>
+  <!-- wizard hat -->
+  <g filter="url(#glow)">
+    <path d="M22 30 L37 5 Q38.5 3.5 39 6 L42 30 Z" fill="url(#hat)"/>
+    <ellipse cx="32" cy="30.5" rx="16" ry="3.6" fill="#ff2bd6"/>
+  </g>
+  <!-- star -->
+  <path d="M33 13.5 l1.4 2.9 3.1 .4 -2.3 2.2 .6 3.1 -2.8 -1.5 -2.8 1.5 .6 -3.1 -2.3 -2.2 3.1 -.4 z" fill="#a6ff00"/>
+</svg>
