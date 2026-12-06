@@ -18,6 +18,7 @@ const KEYMAP = {
   debug: ['KeyG'],
   mute: ['KeyM'],
   angle: ['KeyT'],
+  edit: ['KeyE'],
 };
 const ALL_KEYS = new Set(Object.values(KEYMAP).flat());
 
@@ -33,8 +34,10 @@ export class Input {
     this.typed = [];
     this.anyPressed = false;
     this.onConnect = null;
+    this.suspended = false; // true while a DOM overlay (table editor) has the keyboard
 
     addEventListener('keydown', (e) => {
+      if (this.suspended) return;
       if (ALL_KEYS.has(e.code)) e.preventDefault();
       this.keys.add(e.code);
       this.tapped.add(e.code);
@@ -55,6 +58,7 @@ export class Input {
 
   poll() {
     const s = {};
+    if (this.suspended) { this.keys.clear(); this.tapped.clear(); }
     for (const a in KEYMAP) s[a] = KEYMAP[a].some((k) => this.keys.has(k) || this.tapped.has(k));
     this.tapped.clear();
     this.analog.plunge = 0;
