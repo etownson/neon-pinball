@@ -292,8 +292,9 @@ export class Renderer {
     const chase = (i, n) => attract && Math.floor(clk * 8) % n === i % n;
 
     // Logo
-    text(c, T.logo[0], 280, 600, T.logo[2], th.logo, { alpha: 0.22 });
-    text(c, T.logo[1], 280, 645, 18, th.sub, { alpha: 0.28, weight: 700 });
+    const ins = T.inserts;
+    text(c, T.logo[0], ins.logo.x, ins.logo.y, T.logo[2], th.logo, { alpha: 0.22 });
+    text(c, T.logo[1], ins.logo.x, ins.logo.y + 45, 18, th.sub, { alpha: 0.28, weight: 700 });
 
     // Walls
     for (const p of T.paths) {
@@ -303,23 +304,25 @@ export class Renderer {
 
     // Lane arrow inserts at orbit mouths
     const comboHot = g.state === 'play' && g.time - g.lastOrbit < 4;
-    for (const [x, i0] of [[47, 0], [512, 3]]) {
+    for (const [k, s] of T.sensors.filter((x) => x.type === 'orbit').entries()) {
+      const x = s.x, i0 = k * 3;
       for (let i = 0; i < 3; i++) {
-        const y = 520 - i * 22;
+        const y = s.y + 120 - i * 22;
         const on = comboHot ? blink(clk + i * 0.1, 4) : chase(i + i0, 3);
         c.beginPath(); c.moveTo(x - 10, y + 6); c.lineTo(x, y - 4); c.lineTo(x + 10, y + 6);
         glow(c, C.amber, 2.5, on ? 1 : 0.25);
       }
     }
 
-    // Spinner
-    const sp = T.spinner;
-    const sw = 20 * Math.abs(Math.cos(sp.angle));
-    c.beginPath(); c.moveTo(sp.x - sw, sp.y); c.lineTo(sp.x + sw, sp.y);
-    glow(c, C.white, 3, 0.9);
-    c.beginPath(); c.moveTo(sp.x - 24, sp.y - 6); c.lineTo(sp.x - 24, sp.y + 6);
-    c.moveTo(sp.x + 24, sp.y - 6); c.lineTo(sp.x + 24, sp.y + 6);
-    glow(c, C.amber, 2, 0.6);
+    // Spinners
+    for (const sp of T.spinners) {
+      const sw = 20 * Math.abs(Math.cos(sp.angle));
+      c.beginPath(); c.moveTo(sp.x - sw, sp.y); c.lineTo(sp.x + sw, sp.y);
+      glow(c, C.white, 3, 0.9);
+      c.beginPath(); c.moveTo(sp.x - 24, sp.y - 6); c.lineTo(sp.x - 24, sp.y + 6);
+      c.moveTo(sp.x + 24, sp.y - 6); c.lineTo(sp.x + 24, sp.y + 6);
+      glow(c, C.amber, 2, 0.6);
+    }
 
     // Rollovers
     const skillLive = g.state === 'play' && (g.saveArmed || g.time < g.skillUntil);
@@ -379,7 +382,7 @@ export class Renderer {
 
     // Multiplier inserts
     for (let n = 2; n <= 5; n++) {
-      const x = 205 + (n - 2) * 50, y = 720;
+      const x = ins.mult.x + (n - 3.5) * 50, y = ins.mult.y;
       const on = g.mult >= n;
       c.beginPath(); c.arc(x, y, 13, 0, Math.PI * 2);
       c.fillStyle = on ? 'rgba(166,255,0,0.35)' : 'rgba(166,255,0,0.04)';
@@ -390,7 +393,7 @@ export class Renderer {
 
     // Shoot-again light
     const saveOn = g.state === 'play' && (g.saveArmed || g.time < g.ballSaveUntil);
-    text(c, 'SHOOT AGAIN', 280, 1075, 12, C.mag, { alpha: saveOn ? (g.saveArmed || blink(clk, 3) ? 1 : 0.4) : 0.15 });
+    text(c, 'SHOOT AGAIN', ins.shootAgain.x, ins.shootAgain.y, 12, C.mag, { alpha: saveOn ? (g.saveArmed || blink(clk, 3) ? 1 : 0.4) : 0.15 });
 
     // Plunger
     const P = T.plunger, pull = g.plunger.pull;
@@ -399,7 +402,7 @@ export class Renderer {
     c.beginPath(); c.moveTo(P.x0 + 4, py); c.lineTo(P.x1 - 4, py);
     glow(c, C.amber, 5);
     c.beginPath();
-    const coils = 7, bottom = 1098;
+    const coils = 7, bottom = P.restY + 38;
     c.moveTo(P.x, py + 4);
     for (let i = 1; i <= coils; i++) {
       const y = py + 4 + ((bottom - py - 4) * i) / coils;
@@ -408,11 +411,12 @@ export class Renderer {
     glow(c, C.amber, 1.5, 0.7);
     if (pull > 0) {
       const h = pull * 180;
-      c.beginPath(); c.moveTo(592, 1095); c.lineTo(592, 1095 - h);
+      const mx = T.laneRight + 12, my = P.restY + 35;
+      c.beginPath(); c.moveTo(mx, my); c.lineTo(mx, my - h);
       glow(c, pull > 0.85 ? C.mag : C.lime, 5);
     }
     if (g.ballInLane() && g.state === 'play' && blink(clk, 1.5)) {
-      text(c, '▼', 560, 960, 18, C.amber);
+      text(c, '▼', P.x, P.restY - 100, 18, C.amber);
     }
 
     // Flippers

@@ -3,7 +3,6 @@ import { buildTable, TABLES, COLORS as C } from './table.js';
 import { collideCapsule, collideCircle, collideFlipper } from './physics.js';
 
 export const STEP = 1 / 480;
-const G = 1550;
 const MAXV = 2900;
 const BALLS = 3;
 const BALL_R = 11;
@@ -141,7 +140,8 @@ export class Game {
 
   ballInLane() {
     const b = this.ball;
-    return !!b && b.x > 540 && b.y > 960;
+    const T = this.table;
+    return !!b && b.x > T.laneX && b.y > T.plunger.restY - 100;
   }
 
   onDrain() {
@@ -264,12 +264,13 @@ export class Game {
     if (this.lanesResetAt && this.time > this.lanesResetAt) { T.rollovers.forEach((r) => (r.lit = false)); this.lanesResetAt = 0; }
 
     // Spinner scoring
-    const sp = T.spinner;
-    sp.angle += sp.spin * dt;
-    sp.acc += Math.abs(sp.spin) * dt;
-    sp.spin *= Math.pow(0.12, dt);
-    if (Math.abs(sp.spin) < 0.3) sp.spin = 0;
-    while (sp.acc > Math.PI) { sp.acc -= Math.PI; this.addScore(25); this.audio.spinner(); }
+    for (const sp of T.spinners) {
+      sp.angle += sp.spin * dt;
+      sp.acc += Math.abs(sp.spin) * dt;
+      sp.spin *= Math.pow(0.12, dt);
+      if (Math.abs(sp.spin) < 0.3) sp.spin = 0;
+      while (sp.acc > Math.PI) { sp.acc -= Math.PI; this.addScore(25); this.audio.spinner(); }
+    }
 
     // Stuck-ball rescue
     const b = this.ball;
@@ -313,7 +314,8 @@ export class Game {
     this.plunger.firedAt = this.clock;
     if (!this.ballInLane()) return;
     const b = this.ball;
-    b.vy = -(850 + 1650 * power);
+    const ph = this.table.physics;
+    b.vy = -(ph.launchMin + (ph.launchMax - ph.launchMin) * power);
     b.vx = 0;
     this.audio.launch(power);
     this.input.rumble(0.5 * power, 0.7 * power, 140);
@@ -356,6 +358,7 @@ export class Game {
     if (this.paused) return;
     const I = this.input;
     const live = this.state === 'play' && !this.tilted;
+    const ph = this.table.physics;
     for (const f of this.flippers) {
       const pressed = live || this.state === 'attract'
         ? (f.side === 'L' ? I.held('flipL') : I.held('flipR'))
@@ -363,7 +366,7 @@ export class Game {
       const target = pressed ? f.up : f.rest;
       const diff = target - f.angle;
       if (Math.abs(diff) > 1e-6) {
-        const speed = pressed ? 24 : 14;
+        const speed = pressed ? ph.flipUp : ph.flipDown;
         let na = f.angle + Math.sign(diff) * speed * dt;
         if (Math.sign(target - na) !== Math.sign(diff)) na = target;
         f.omega = (na - f.angle) / dt;
@@ -374,7 +377,7 @@ export class Game {
     const b = this.ball;
     if (!b || this.state !== 'play') return;
 
-    b.vy += G * dt;
+    b.vy += ph.gravity * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
 
@@ -414,7 +417,8 @@ export class Game {
     if (w.kind === 'sling') {
       const s = this.table.slings[w.ref];
       if (h.vn < -60 && this.clock - s.flashAt > 0.08) {
-        b.vx += h.nx * 560; b.vy += h.ny * 560;
+        const k = this.table.physics.slingKick;
+        b.vx += h.nx * k; b.vy += h.ny * k;
         s.flashAt = this.clock;
         this.addScore(10);
         this.audio.sling();
@@ -429,7 +433,8 @@ export class Game {
   onBumper(bm, h) {
     if (this.clock - bm.flashAt < 0.05) return;
     const b = this.ball;
-    b.vx += h.nx * 620; b.vy += h.ny * 620;
+    const k = this.table.physics.bumperKick;
+    b.vx += h.nx * k; b.vy += h.ny * k;
     bm.flashAt = this.clock;
     this.stats.bumpers++;
     this.addScore(100, bm.x, bm.y - bm.r - 10, C.cyan);
@@ -493,7 +498,7 @@ export class Game {
       this.input.rumble(0.3, 0.6, 120);
       if (this.combo > 1) this.showMsg(`COMBO  ×${this.combo}`, C.mag, 1.4);
     } else if (s.type === 'spinner') {
-      T.spinner.spin += (Math.hypot(b.vx, b.vy) / 22) * (b.vy < 0 ? 1 : -1);
+      T.spinners[s.ref].spin += (Math.hypot(b.vx, b.vy) / 22) * (b.vy < 0 ? 1 : -1);
     }
   }
 
