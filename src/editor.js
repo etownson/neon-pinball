@@ -213,8 +213,7 @@ export class Editor {
       const q = B.orbits[sel.i].sensor;
       B.orbits[p.i].sensor = { x: mirrorX(q.x), y: q.y };
     } else if (sel.type === 'flipper') {
-      const { mini, ...f } = mirrorFlipper(B.flippers[sel.i]);
-      B.flippers[p.i] = f;
+      B.flippers[p.i] = mirrorFlipper(B.flippers[sel.i]);
     }
   }
 
@@ -530,8 +529,10 @@ export class Editor {
     const sel = this.sel;
     if (!sel || !DELETABLE.has(sel.type)) return;
     const list = { bumper: (s) => s.bumpers, wall: (s) => s.walls, flipper: (s) => s.base.flippers, spinner: (s) => s.base.spinners }[sel.type];
-    this.change((s) => list(s).splice(sel.i, 1));
-    this.sel = null;
+    const p = this.mirror && sel.type === 'flipper' && partnerOf(this.spec, sel);
+    const idx = p ? [sel.i, p.i].sort((a, b) => b - a) : [sel.i];
+    this.sel = null; // clear first: change() refreshes, and the old index may be gone
+    this.change((s) => idx.forEach((i) => list(s).splice(i, 1)));
     this.refresh();
   }
 
@@ -553,7 +554,7 @@ export class Editor {
         case 'lanes': B.topLanes = D.topLanes; s.lanePosts = spread(s.lanePosts.length, LANE_GAP); break;
         case 'flipper': {
           const fl = B.flippers[i];
-          B.flippers[i] = fl.mini ? miniFlipper(fl.side, fl.x, fl.y) : D.flippers[fl.side === 'L' ? 0 : 1];
+          B.flippers[i] = fl.mini ? { ...miniFlipper(fl.side, fl.x, fl.y), ...(fl.pair && { pair: fl.pair }) } : D.flippers[fl.side === 'L' ? 0 : 1];
           break;
         }
       }
@@ -665,9 +666,20 @@ export class Editor {
       return;
     }
     if (this.tool === 'flipper') {
-      if (this.spec.base.flippers.length >= MAX_FLIPPERS) { this.status(`A table can have at most ${MAX_FLIPPERS} flippers`, true); return; }
-      this.change((s) => s.base.flippers.push(miniFlipper(sp.x < 280 ? 'L' : 'R', clamp(sp.x, 0, 600), clamp(sp.y, 100, 1120))));
-      this.sel = { type: 'flipper', i: this.spec.base.flippers.length - 1 };
+      const room = MAX_FLIPPERS - this.spec.base.flippers.length;
+      if (room <= 0) { this.status(`A table can have at most ${MAX_FLIPPERS} flippers`, true); return; }
+      const fl = miniFlipper(sp.x < 280 ? 'L' : 'R', clamp(sp.x, 0, 600), clamp(sp.y, 100, 1120));
+      // With Mirror on, add a linked pair (unless the click is on the center line).
+      const wantPair = this.mirror && Math.abs(sp.x - 280) > 15;
+      const pair = wantPair && room >= 2;
+      this.change((s) => {
+        if (pair) {
+          fl.pair = 1 + Math.max(0, ...s.base.flippers.map((f) => f.pair || 0));
+          s.base.flippers.push(fl, mirrorFlipper(fl));
+        } else s.base.flippers.push(fl);
+      });
+      this.sel = { type: 'flipper', i: this.spec.base.flippers.length - (pair ? 2 : 1) };
+      if (wantPair && !pair) this.status(`Added one flipper: no room for its mirror (max ${MAX_FLIPPERS})`, true);
       this.tool = 'select';
       this.refresh();
       return;
@@ -890,6 +902,10 @@ export class Editor {
       if (this.tool === 'flipper') {
         const fl = miniFlipper(this.hover.x < 280 ? 'L' : 'R', this.hover.x, this.hover.y);
         line([[fl.x, fl.y], flipTip(fl)], C.mag, fl.r1 * 1.4);
+        if (this.mirror && Math.abs(this.hover.x - 280) > 15 && this.spec.base.flippers.length + 2 <= MAX_FLIPPERS) {
+          const m = mirrorFlipper(fl);
+          line([[m.x, m.y], flipTip(m)], C.mag, m.r1 * 1.4);
+        }
       }
       c.globalAlpha = 1;
       c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'left';

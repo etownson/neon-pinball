@@ -113,11 +113,14 @@ export const mirrorFlipper = (f) => ({
   ...f, side: f.side === 'L' ? 'R' : 'L', x: mirrorX(f.x), rest: Math.PI - f.rest, up: Math.PI - f.up,
 });
 
-// Index of the flipper that mirrors flipper i (main flippers only), or -1.
+// Index of the flipper that mirrors flipper i, or -1. Main flippers pair with
+// the other main flipper; extra flippers pair through a shared `pair` id.
 export function flipperPartner(flippers, i) {
   const f = flippers[i];
-  if (!f || f.mini) return -1;
-  return flippers.findIndex((g, j) => j !== i && !g.mini && g.side !== f.side);
+  if (!f) return -1;
+  if (f.mini && !f.pair) return -1;
+  return flippers.findIndex((g, j) => j !== i && g.side !== f.side
+    && (f.mini ? g.mini && g.pair === f.pair : !g.mini));
 }
 
 // Build every base part. `col` picks the neon color of each wall group.
@@ -293,7 +296,11 @@ function normalizeFlipper(f) {
     len: num(f?.len, 30, 110, d.len), r1, r2: num(f?.r2, 2, r1, Math.min(r1, d.r2)),
     rest: ang(f?.rest, d.rest), up: ang(f?.up, d.up),
   };
-  if (f?.mini) out.mini = true;
+  if (f?.mini) {
+    out.mini = true;
+    const pair = Math.round(Number(f.pair));
+    if (pair >= 1 && pair <= 999) out.pair = pair;
+  }
   return out;
 }
 
