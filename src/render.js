@@ -524,10 +524,11 @@ export class Renderer {
       const T = g.table, th = T.theme;
       c.shadowColor = th.logo;
       c.shadowBlur = 40 * this.hs * this.dpr;
-      text(c, T.title[0], 300, 240, T.title[2], th.logo, { alpha: 0.5 });
+      // game logo: always NEON WIZARD; the table's own name shows in the picker below
+      text(c, 'NEON', 300, 240, 120, th.logo, { alpha: 0.5 });
       c.restore();
-      text(c, T.title[0], 300, 240, T.title[2], th.logo);
-      text(c, T.title[1], 300, 320, 40, th.sub);
+      text(c, 'NEON', 300, 240, 120, th.logo);
+      text(c, 'W I Z A R D', 300, 320, 40, th.sub);
       text(c, 'P I N B A L L', 300, 362, 16, C.violet, { weight: 700 });
       // table picker
       const ti = TABLES.findIndex((t) => t.id === T.id);
