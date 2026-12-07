@@ -403,9 +403,10 @@ export const newId = () => 'custom-' + Math.random().toString(36).slice(2, 9);
 
 // Table 1: Neon Nebula — three bumpers, a right-side mini flipper, N-E-O-N.
 // Table 2: Pulsar Drift — four-bumper diamond, five P-U-L-S-E targets, four
-// top lanes, a left-side mini flipper, spinner in the right orbit and a
+// top lanes, a pair of mini flippers, spinner in the right orbit and a
 // center post between the flippers.
-// Written in the compact version 1 form; normalizeSpec() expands the base.
+// Nebula is written in the compact version 1 form (normalizeSpec() expands
+// the base); Pulsar Drift is a full version 2 spec exported from the editor.
 export const BUILTIN_SPECS = [
   {
     format: SPEC_FORMAT, version: 1,
@@ -419,15 +420,40 @@ export const BUILTIN_SPECS = [
     walls: [],
   },
   {
-    format: SPEC_FORMAT, version: 1,
+    format: SPEC_FORMAT, version: 2,
     id: 'pulsar', main: 'PULSAR', sub: 'DRIFT', titleSize: 96, logoSize: 52,
     theme: 'pulsar',
     colors: { shell: 'cyan', orbit: 'mag', guide: 'violet', lanes: 'amber' },
     lanePosts: [160, 220, 280, 340, 400],
     targets: { word: 'PULSE', xs: [156, 218, 280, 342, 404], y: 245 },
     bumpers: [{ x: 280, y: 335, r: 24 }, { x: 198, y: 410, r: 24 }, { x: 362, y: 410, r: 24 }, { x: 280, y: 485, r: 24 }],
-    spinner: 'R', mini: 'L',
     walls: [{ pts: [[280, 1057], [280, 1061]], color: 'white', r: 6, lw: 4, e: 0.5 }],
+    base: {
+      shell: { cx: 300, cy: 230, rx: 280, ry: 200, bottom: 1120 },
+      lane: { x: 540, top: 290 },
+      gate: [[582, 236], [534, 290]],
+      orbits: [
+        { pts: [[75, 430], [75, 210]], sensor: { x: 47, y: 330 } },
+        { pts: [[485, 430], [485, 210]], sensor: { x: 513, y: 330 } },
+      ],
+      deflectors: [[[20, 540], [42, 580]], [[540, 540], [518, 580]]],
+      guides: [[[65, 690], [65, 840], [180, 980]], [[495, 690], [495, 840], [380, 980]]],
+      slings: [
+        { pts: [[106, 740], [106, 830], [163, 900]], enabled: true },
+        { pts: [[454, 740], [454, 830], [397, 900]], enabled: true },
+      ],
+      flippers: [
+        { side: 'L', x: 185, y: 990, len: 78, r1: 12, r2: 6, rest: 0.52, up: -0.52 },
+        { side: 'R', x: 375, y: 990, len: 78, r1: 12, r2: 6, rest: 2.621593, up: 3.661593 },
+        { side: 'L', x: 50, y: 590, len: 52, r1: 9, r2: 5, rest: 0.45, up: -0.4, mini: true, pair: 1 },
+        { side: 'R', x: 510, y: 590, len: 52, r1: 9, r2: 5, rest: 2.691593, up: 3.541593, mini: true, pair: 1 },
+      ],
+      plunger: { restY: 1060, travel: 42 },
+      spinners: [{ x: 512, y: 320 }],
+      topLanes: { y: 95 },
+      inserts: { logo: { x: 280, y: 590 }, mult: { x: 280, y: 690 }, shootAgain: { x: 280, y: 1075 } },
+    },
+    physics: { gravity: 1550, flipUp: 24, flipDown: 14, bumperKick: 620, slingKick: 560, launchMin: 850, launchMax: 2500, wallBounce: 0.45 },
   },
 ].map(normalizeSpec);
 
