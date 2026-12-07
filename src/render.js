@@ -504,6 +504,18 @@ export class Renderer {
     });
   }
 
+  // slow neon breathe: fades in and out with a swelling glow halo
+  pulseText(c, str, x, y, size, color, clk, period = 2.4) {
+    const t = 0.5 - 0.5 * Math.cos((clk * Math.PI * 2) / period); // 0..1, smooth
+    const a = 0.25 + 0.75 * t;
+    c.save();
+    c.shadowColor = color;
+    c.shadowBlur = (8 + 30 * t) * this.hs * this.dpr;
+    text(c, str, x, y, size, color, { alpha: a * 0.6 });
+    c.restore();
+    text(c, str, x, y, size, color, { alpha: a });
+  }
+
   drawOverlays(c, g, input) {
     const clk = g.clock;
     if (g.msg && g.state !== 'attract') {
@@ -542,7 +554,7 @@ export class Renderer {
           c.fillStyle = i === ti ? C.amber : 'rgba(255,184,0,0.25)'; c.fill();
         });
       } else text(c, `${ti + 1} / ${TABLES.length}`, 300, 456, 11, C.amber, { weight: 700 });
-      if (blink(clk, 1.2)) text(c, input.lastDevice === 'gamepad' ? 'PRESS START' : 'PRESS ENTER', 300, 500, 30, C.lime);
+      this.pulseText(c, input.lastDevice === 'gamepad' ? 'PRESS START' : 'PRESS ENTER', 300, 500, 30, C.lime, clk);
       this.controls(c, input, 560, true);
       this.highTable(c, g, 810);
     } else if (g.state === 'gameover') {
@@ -561,7 +573,7 @@ export class Renderer {
         text(c, input.lastDevice === 'gamepad' ? 'D-PAD TO CHANGE · A TO CONFIRM' : 'TYPE OR ↑↓←→ · ENTER TO CONFIRM', 300, 660, 13, C.violet, { weight: 700 });
       } else {
         this.highTable(c, g, 450);
-        if (g.goT > 1.2 && blink(clk, 1.2)) text(c, input.lastDevice === 'gamepad' ? 'PRESS START' : 'PRESS ENTER', 300, 700, 26, C.lime);
+        if (g.goT > 1.2) this.pulseText(c, input.lastDevice === 'gamepad' ? 'PRESS START' : 'PRESS ENTER', 300, 700, 26, C.lime, clk);
       }
     } else if (g.paused) {
       this.dim(c, 0.6);
